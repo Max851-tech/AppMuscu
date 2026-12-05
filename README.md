@@ -98,11 +98,31 @@ VITE_API_URL=http://localhost:4000
 
 ### Docker
 
+Lance toute l'application en local : base PostgreSQL, migrations Prisma, API et frontend.
+
+1. Copier `.env.example` en `.env` à la racine et renseigner `JWT_SECRET` (valeur aléatoire, voir la commande dans le fichier)
+2. Construire et démarrer :
+
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-Lance le backend + une base PostgreSQL locale.
+3. Ouvrir http://localhost:5173 (frontend) — l'API répond sur http://localhost:4000/health
+
+| Service | Rôle |
+|---------|------|
+| `db` | PostgreSQL 16 (données dans le volume `pgdata`) |
+| `migrate` | Applique les migrations (`prisma migrate deploy`) puis s'arrête |
+| `server` | API Express, démarre une fois les migrations terminées (port 4000) |
+| `web` | Frontend compilé par Vite et servi par nginx (port 5173) |
+
+La base Docker est indépendante de Neon : il faut créer un compte dans l'application.
+
+```bash
+docker compose logs -f server   # logs de l'API
+docker compose down             # arrêter (données conservées)
+docker compose down -v          # arrêter et vider la base
+```
 
 ## Tests
 

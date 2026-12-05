@@ -44,10 +44,13 @@ AppMuscu/
 │   ├── prisma/
 │   │   └── schema.prisma         # Schéma de base de données
 │   ├── tests/                    # Tests backend
-│   └── Dockerfile                # Image Docker production
+│   └── Dockerfile                # Image Docker de l'API (étapes deps / migrate / runtime)
 │
 ├── .github/workflows/ci.yml      # Pipeline CI/CD
-├── docker-compose.yml            # Orchestration Docker
+├── docker-compose.yml            # Orchestration Docker (db, migrate, server, web)
+├── Dockerfile                    # Image Docker du frontend (build Vite + nginx)
+├── nginx.conf                    # Config nginx du frontend (redirection SPA)
+├── .env.example                  # Variables pour docker-compose (JWT_SECRET)
 ├── netlify.toml                  # Config déploiement Netlify
 └── docs/                         # Documentation technique
 ```
@@ -197,7 +200,28 @@ Le backend est déployé sur **Render** en tant que Web Service Node.js :
 - **Health check** : `GET /health`
 - Variables d'environnement configurées sur Render : `DATABASE_URL`, `JWT_SECRET`, `APP_BASE_URL`, `COOKIE_DOMAIN`, `NODE_ENV=production`
 
-Un `Dockerfile` est également disponible pour le déploiement conteneurisé (alternative ou migration future).
+Un `Dockerfile` est également disponible pour le déploiement conteneurisé (alternative ou migration future). Il est construit en trois étapes :
+
+- **deps** : installe toutes les dépendances (dont le CLI Prisma à la version du `package-lock.json`) et génère le client Prisma
+- **migrate** : exécute `npx prisma migrate deploy`
+- **runtime** (image finale) : dépendances de production uniquement + client Prisma généré
+
+OpenSSL est installé dans l'image Alpine car le moteur Prisma en a besoin.
+
+### Environnement local — Docker Compose
+
+`docker-compose.yml` lance l'application complète en local :
+
+```
+db (PostgreSQL 16) ──healthy──→ migrate (prisma migrate deploy) ──terminé──→ server (API :4000)
+                                                                              ↑
+                                                         web (nginx :5173) ───┘ appels HTTP depuis le navigateur
+```
+
+- `DATABASE_URL` pointe vers le service `db` (réseau interne Docker, la base n'est pas exposée sur la machine)
+- `JWT_SECRET` est lu dans le fichier `.env` à la racine (non versionné) ; le lancement échoue s'il est absent
+- Le frontend est compilé avec `VITE_API_URL=http://localhost:4000` et servi par nginx, avec redirection des routes React vers `index.html`
+- L'API tourne avec `NODE_ENV=production` : cookie `HttpOnly; Secure; SameSite=None`, accepté par les navigateurs sur `http://localhost`
 
 ### Base de données — Neon
 

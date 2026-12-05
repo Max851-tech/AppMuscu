@@ -1,0 +1,10 @@
+node_modules
+dist
+server
+docs
+.git
+.github
+.env
+.env.*
+*.log
+Documents CDA Ratrapage (ne pas commit)
